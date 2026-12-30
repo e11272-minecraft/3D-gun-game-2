@@ -40,11 +40,23 @@
         .hud-ai-badge.easy { border-color: rgba(16, 185, 129, 0.65); background: rgba(16, 185, 129, 0.18); color: #34d399; }
         .hud-ai-badge.hard { border-color: rgba(244, 63, 94, 0.7); background: rgba(244, 63, 94, 0.2); color: #fb7185; }
 
-        .mute-btn {
-            pointer-events: auto; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.4);
-            color: #e0f2fe; border-radius: 10px; padding: 9px 12px; cursor: pointer; font-size: 12px; font-weight: 700;
-            display: flex; align-items: center; gap: 6px;
+        /* PvP 7-Round Light Bar */
+        #pvp-round-bar {
+            position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 16;
+            display: none; align-items: center; gap: 10px;
+            background: rgba(15, 23, 42, 0.88); border: 1.5px solid rgba(56, 189, 248, 0.5);
+            border-radius: 999px; padding: 6px 16px; pointer-events: none;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
         }
+        #pvp-round-bar.show { display: flex; }
+        .pvp-lights { display: flex; gap: 5px; }
+        .pvp-light {
+            width: 12px; height: 12px; border-radius: 50%;
+            background: rgba(30, 41, 59, 0.9); border: 1.5px solid rgba(148, 163, 184, 0.45);
+            transition: all 0.25s ease;
+        }
+        .pvp-light.me.lit { background: #38bdf8; border-color: #e0f2fe; box-shadow: 0 0 12px #38bdf8; }
+        .pvp-light.opp.lit { background: #f43f5e; border-color: #ffe4e6; box-shadow: 0 0 12px #f43f5e; }
 
         /* Delta Force Style Sound Compass (聽聲辨位) */
         #sound-radar {
@@ -213,9 +225,6 @@
             -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px;
         }
         .game-subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 16px; line-height: 1.45; }
-        .instructions-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; text-align: left; }
-        .inst-item { background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 10px; padding: 8px 10px; font-size: 12px; }
-        .inst-item span { display: block; font-size: 10px; color: #38bdf8; font-weight: 700; margin-bottom: 2px; }
 
         .difficulty-section { margin-bottom: 16px; }
         .difficulty-label { font-family: 'Orbitron', sans-serif; font-size: 11px; color: #94a3b8; margin-bottom: 8px; }
@@ -269,7 +278,6 @@
             display: none;
         }
         #mobile-controls.active { display: block; }
-        /* Left-bottom touch area for dynamic floating joystick */
         #joystick-touch-area {
             position: absolute; bottom: 0; left: 0; width: 46%; height: 62%;
             pointer-events: auto; touch-action: none; z-index: 2;
@@ -294,7 +302,6 @@
             position: absolute; top: 0; right: 0; width: 54%; height: 100%;
             pointer-events: auto; touch-action: none; z-index: 1;
         }
-        /* Standard mobile FPS button sizes positioned cleanly near edges */
         #mobile-fire-btn {
             position: absolute; bottom: 86px; right: 98px; width: 76px; height: 76px;
             border-radius: 50%; background: radial-gradient(circle, rgba(244, 63, 94, 0.85), rgba(190, 18, 60, 0.85));
@@ -405,6 +412,16 @@
     </div>
     <div id="wave-banner">WAVE 1</div>
     <div id="sound-radar"></div>
+
+    <!-- Online 1v1 PvP 7-Round Light Bar -->
+    <div id="pvp-round-bar">
+        <span style="font-size:11px;font-weight:900;color:#38bdf8;">你</span>
+        <div class="pvp-lights" id="pvp-my-lights"></div>
+        <span style="font-size:11px;font-weight:900;color:#94a3b8;">VS</span>
+        <div class="pvp-lights" id="pvp-opp-lights"></div>
+        <span style="font-size:11px;font-weight:900;color:#f43f5e;">對手</span>
+    </div>
+
     <div id="lobby-banner" style="position:absolute; top:18%; left:50%; transform:translate(-50%,-50%); font-family:'Orbitron',sans-serif; font-size:clamp(22px,4vw,38px); font-weight:900; color:#38bdf8; text-shadow:0 0 24px rgba(56,189,248,0.95); pointer-events:none; z-index:16; text-align:center; display:none;">
         <div>1v1 對戰大廳</div>
         <div id="lobby-status" style="font-size:clamp(14px,2.5vw,20px); color:#e0f2fe; margin-top:6px;">請站上發光的配對平台 (0 / 2)</div>
@@ -495,7 +512,7 @@
     <div class="overlay" id="start-overlay">
         <div class="modal-card">
             <h1 class="game-title">CYBER RANGE 3D</h1>
-            <p class="game-subtitle">TACTICAL ARENA — 單人打機甲 / 線上 1v1 PvP 對戰</p>
+            <p class="game-subtitle">TACTICAL ARENA — 單人打機甲 / 線上 1v1 PvP 對戰（先贏 7 盤獲勝）</p>
             <div class="difficulty-section">
                 <div class="difficulty-label">單人 AI 難度選擇</div>
                 <div class="difficulty-grid">
@@ -714,6 +731,13 @@
             crosshairHitTimer: 0, damageFlashTimer: 0, targetedDoor: null
         };
 
+        window.isOnlineMode = false;
+        window.pvpActive = false;
+        window.pvpMyWins = 0;
+        window.pvpOppWins = 0;
+        window.pvpMyCorner = 1;
+        window.pvpRoundCountdown = 0;
+
         /* === 3. DOM REFS === */
         const $ = id => document.getElementById(id);
         const container = $('canvas-container');
@@ -734,7 +758,7 @@
         const damageVignette = $('damage-vignette'), flashOverlay = $('flash-overlay'), smokeOverlay = $('smoke-overlay');
         const crosshair = $('crosshair'), interactPrompt = $('interact-prompt'), throwHint = $('throw-hint');
         const popupLayer = $('popup-layer'), waveBanner = $('wave-banner'), soundRadar = $('sound-radar');
-        const lobbyBanner = $('lobby-banner'), lobbyStatus = $('lobby-status');
+        const lobbyBanner = $('lobby-banner'), lobbyStatus = $('lobby-status'), pvpRoundBar = $('pvp-round-bar');
         const startOverlay = $('start-overlay'), pauseOverlay = $('pause-overlay'), gameoverOverlay = $('gameover-overlay');
         const startBest = $('start-best');
 
@@ -768,6 +792,17 @@
                 b.el.style.opacity = String(Math.max(0, ratio));
             }
         }
+
+        function updatePvpLights() {
+            const myEl = $('pvp-my-lights'), oppEl = $('pvp-opp-lights');
+            if (!myEl || !oppEl) return;
+            myEl.innerHTML = ''; oppEl.innerHTML = '';
+            for (let i = 0; i < 7; i++) {
+                const d1 = document.createElement('div'); d1.className = 'pvp-light me' + (i < window.pvpMyWins ? ' lit' : ''); myEl.appendChild(d1);
+                const d2 = document.createElement('div'); d2.className = 'pvp-light opp' + (i < window.pvpOppWins ? ' lit' : ''); oppEl.appendChild(d2);
+            }
+        }
+        window.updatePvpLights = updatePvpLights;
 
         const diffButtons = document.querySelectorAll('.diff-btn');
         const utilButtons = document.querySelectorAll('.util-btn');
@@ -951,7 +986,6 @@
         lobbyFloor.position.set(LOBBY_ORIGIN.x, -0.3, LOBBY_ORIGIN.z);
         lobbyGroup.add(lobbyFloor);
 
-        // Glowing border railings (low height so view is completely clear, no pillars)
         const railMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 });
         const railFB = new THREE.BoxGeometry(28, 0.55, 0.25);
         const railLR = new THREE.BoxGeometry(0.25, 0.55, 22);
@@ -989,17 +1023,48 @@
 
         let lobbyCountdown = 0;
         let inLobby = false;
-        window.myLobbyPad = 0; // 0 = none, 1 = Pad A, 2 = Pad B
+        window.myLobbyPad = 0;
 
         function safeRequestPointerLock() {
             if ('ontouchstart' in window || !renderer.domElement.requestPointerLock) return;
             try {
                 const res = renderer.domElement.requestPointerLock();
-                if (res && typeof res.catch === 'function') {
-                    res.catch(() => {});
-                }
+                if (res && typeof res.catch === 'function') res.catch(() => {});
             } catch (e) {}
         }
+
+        function teleportToCorner(corner) {
+            const c = corner === 2 ? gridToWorld(9, 9) : gridToWorld(1, 1);
+            camera.position.set(c.x, PLAYER_HEIGHT, c.z);
+            state.yaw = corner === 2 ? Math.PI / 2 : -Math.PI / 2;
+            state.pitch = 0; state.velocityY = 0; state.onGround = true;
+            camera.rotation.set(0, state.yaw, 0);
+        }
+
+        function resetPvpRound() {
+            clearAllEntities();
+            state.shield = MAX_SHIELD;
+            state.lastDamageTime = performance.now();
+            state.isReloading = false;
+            state.rightMouseDown = false;
+            state.aimingThrow = false;
+            state.eCancelled = false;
+            state.utilityCount = 2; // 每回合開始派發 2 個自己選擇的炸彈
+            state.ammo = { rifle: 30, pistol: 6, knife: Infinity, ak47: 30, m7: 20, rpg: 1 };
+            state.activeWeapon = 'rifle';
+            playerWeapon.setWeapon('rifle');
+            reloadIndicator.classList.remove('show');
+            crosshair.classList.remove('ads');
+            if (mobileAdsBtn) mobileAdsBtn.classList.remove('active');
+            for (const d of doors) {
+                d.isOpen = false; d.openProgress = 0; d.autoCloseTimer = 0;
+                d.stripMat.color.setHex(0x38bdf8); d.panel.position.y = DOOR_HEIGHT / 2;
+            }
+            teleportToCorner(window.pvpMyCorner);
+            window.pvpRoundCountdown = 3.2;
+            updateHUD();
+        }
+        window.resetPvpRound = resetPvpRound;
 
         function enterLobby() {
             inLobby = true;
@@ -1017,9 +1082,14 @@
         function start1v1Match(padNum) {
             inLobby = false;
             lobbyBanner.style.display = 'none';
+            window.pvpActive = true;
+            window.pvpMyWins = 0;
+            window.pvpOppWins = 0;
+            window.pvpMyCorner = padNum === 2 ? 2 : 1;
+            if (pvpRoundBar) pvpRoundBar.classList.add('show');
+            updatePvpLights();
             resetGame();
-            clearAllEntities(); // PvP mode: remove AI bots
-            // 1v1 PvP: restrict to 1(Rifle), 2(Pistol), 3(Knife) only
+            clearAllEntities();
             state.ownedWeapons = { rifle: true, pistol: true, knife: true, ak47: false, m7: false, rpg: false };
             state.activeWeapon = 'rifle';
             playerWeapon.setWeapon('rifle');
@@ -1027,10 +1097,7 @@
             if (slotM7) slotM7.style.display = 'none';
             if (slotRpg) slotRpg.style.display = 'none';
             if (mobileShopBtn) mobileShopBtn.style.display = 'none';
-            if (padNum === 2) {
-                const sc = gridToWorld(9, 9); camera.position.set(sc.x, PLAYER_HEIGHT, sc.z);
-                state.yaw = Math.PI / 2; state.pitch = 0; camera.rotation.set(0, state.yaw, 0);
-            }
+            resetPvpRound();
             state.keys = {};
             state.mouseDown = false; state.rightMouseDown = false; state.qDown = false;
             state.mode = 'playing';
@@ -1040,7 +1107,8 @@
         }
         function startGame() {
             sound.init(); inLobby = false; lobbyBanner.style.display = 'none';
-            // Single player: restore all weapon slots & shop button
+            window.pvpActive = false;
+            if (pvpRoundBar) pvpRoundBar.classList.remove('show');
             if (slotAk47) slotAk47.style.display = '';
             if (slotM7) slotM7.style.display = '';
             if (slotRpg) slotRpg.style.display = '';
@@ -1053,7 +1121,7 @@
             safeRequestPointerLock();
         }
         function openShop() {
-            if (window.isOnlineMode && !inLobby) return; // Disable shop in 1v1 PvP
+            if (window.isOnlineMode && !inLobby) return;
             if (state.mode !== 'playing' && state.mode !== 'paused' && state.mode !== 'lobby') return;
             state.mode = 'shop'; state.mouseDown = false; state.rightMouseDown = false; state.qDown = false;
             if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
@@ -1226,6 +1294,7 @@
             return group;
         }
         function spawnWave(waveNum) {
+            if (window.isOnlineMode || window.pvpActive) return;
             const bot = createEnemyBotMesh(waveNum % 3 === 0 ? 'heavy' : 'scout');
             const cands = openCells.filter(c => Math.hypot(c.x - camera.position.x, c.z - camera.position.z) >= 18);
             const cell = cands.length ? cands[Math.floor(Math.random() * cands.length)] : openCells[openCells.length - 1];
@@ -1332,6 +1401,7 @@
         }
         function performPlayerAttack(isFresh = false) {
             if (state.mode !== 'playing' || state.isReloading || state.fireCooldown > 0) return;
+            if (window.pvpActive && window.pvpRoundCountdown > 0) return;
             const wId = state.activeWeapon, spec = WEAPON_SPECS[wId];
             if (!spec.auto && !isFresh) return;
             const pvpTargets = window.remoteOpponentMesh ? [window.remoteOpponentMesh] : [];
@@ -1486,12 +1556,31 @@
         }
         function damagePlayer(dmg) {
             if (state.mode !== 'playing' || dmg <= 0) return;
+            if (window.pvpActive && window.pvpRoundCountdown > 0) return;
             state.shield = Math.max(0, state.shield - dmg);
             state.lastDamageTime = performance.now();
             state.damageFlashTimer = 0.25;
             sound.playPlayerHit();
             updateHUD();
-            if (state.shield <= 0) endGame();
+            if (state.shield <= 0) {
+                if (window.pvpActive && window.isOnlineMode) {
+                    window.pvpOppWins++;
+                    updatePvpLights();
+                    if (window.sendPeerRoundWin) window.sendPeerRoundWin();
+                    if (window.pvpOppWins >= 7) {
+                        waveBanner.textContent = '對手先贏 7 盤！';
+                        waveBanner.classList.add('show');
+                        setTimeout(() => { waveBanner.classList.remove('show'); endGame(); }, 1800);
+                    } else {
+                        waveBanner.textContent = `回合落敗 (${window.pvpMyWins} : ${window.pvpOppWins})`;
+                        waveBanner.classList.add('show');
+                        setTimeout(() => waveBanner.classList.remove('show'), 1400);
+                        resetPvpRound();
+                    }
+                } else {
+                    endGame();
+                }
+            }
         }
         function endGame() {
             state.mode = 'gameover';
@@ -1543,6 +1632,9 @@
             inLobby = false;
             lobbyCountdown = 0;
             window.myLobbyPad = 0;
+            window.pvpActive = false;
+            window.pvpRoundCountdown = 0;
+            if (pvpRoundBar) pvpRoundBar.classList.remove('show');
             if (window.disconnectPeer) window.disconnectPeer();
             window.isOnlineMode = false;
             state.mode = 'start';
@@ -1573,7 +1665,7 @@
             updateHUD();
         }
 
-        // Mobile Dynamic Floating Virtual Joystick (hidden until left-bottom is touched)
+        // Mobile Dynamic Floating Virtual Joystick
         let joyTouchId = null, joyVec = { x: 0, y: 0 }, joyOrigin = { x: 0, y: 0 };
         const JOY_MAX = 48;
         joystickTouchArea.addEventListener('touchstart', e => {
@@ -1611,29 +1703,19 @@
         joystickTouchArea.addEventListener('touchend', resetJoystick);
         joystickTouchArea.addEventListener('touchcancel', resetJoystick);
 
-        // Mobile Top-Left Shop Button
-        mobileShopBtn.addEventListener('click', e => {
-            e.preventDefault(); e.stopPropagation(); sound.init(); openShop();
-        });
-
-        // Mobile Top-Left Pause Button
+        mobileShopBtn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); sound.init(); openShop(); });
         if (mobilePauseBtn) {
             mobilePauseBtn.addEventListener('click', e => {
                 e.preventDefault(); e.stopPropagation(); sound.init();
                 if (state.mode === 'playing' || state.mode === 'lobby') {
                     state.mode = 'paused';
-                    state.keys = {};
-                    state.mouseDown = false;
-                    state.rightMouseDown = false;
-                    state.qDown = false;
+                    state.keys = {}; state.mouseDown = false; state.rightMouseDown = false; state.qDown = false;
                     if (mobileAdsBtn) mobileAdsBtn.classList.remove('active');
                     crosshair.classList.remove('ads');
                     pauseOverlay.classList.remove('hidden');
                 }
             });
         }
-
-        // Mobile ADS (Aim) Toggle Button above Fire Button (applies to all guns)
         if (mobileAdsBtn) {
             mobileAdsBtn.addEventListener('touchstart', e => {
                 e.preventDefault(); e.stopPropagation(); sound.init();
@@ -1643,52 +1725,34 @@
                 crosshair.classList.toggle('ads', state.rightMouseDown);
             }, { passive: false });
         }
-
-        // Mobile Reload Button (above jump button)
-        mobileReloadBtn.addEventListener('touchstart', e => {
-            e.preventDefault(); e.stopPropagation(); sound.init();
-            if (state.mode === 'playing') startPlayerReload();
-        }, { passive: false });
-
-        // Mobile Door Toggle Button
+        mobileReloadBtn.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); sound.init(); if (state.mode === 'playing') startPlayerReload(); }, { passive: false });
         if (mobileDoorBtn) {
             mobileDoorBtn.addEventListener('touchstart', e => {
                 e.preventDefault(); e.stopPropagation(); sound.init();
-                if (state.mode === 'playing' && state.targetedDoor) {
-                    toggleDoor(state.targetedDoor, true);
-                    updateDoorTargeting();
-                }
+                if (state.mode === 'playing' && state.targetedDoor) { toggleDoor(state.targetedDoor, true); updateDoorTargeting(); }
             }, { passive: false });
         }
 
-        // Mobile Right-Side Look Zone (drag to aim/turn)
         let lookTouchId = null, lastLook = { x: 0, y: 0 };
         mobileLookZone.addEventListener('touchstart', e => {
             if ((state.mode !== 'playing' && state.mode !== 'lobby') || lookTouchId !== null) return;
-            const t = e.changedTouches[0];
-            lookTouchId = t.identifier;
-            lastLook = { x: t.clientX, y: t.clientY };
+            const t = e.changedTouches[0]; lookTouchId = t.identifier; lastLook = { x: t.clientX, y: t.clientY };
         }, { passive: true });
         mobileLookZone.addEventListener('touchmove', e => {
             if (lookTouchId === null) return;
             for (const t of e.changedTouches) {
                 if (t.identifier === lookTouchId) {
-                    const dx = t.clientX - lastLook.x;
-                    const dy = t.clientY - lastLook.y;
+                    const dx = t.clientX - lastLook.x; const dy = t.clientY - lastLook.y;
                     lastLook = { x: t.clientX, y: t.clientY };
                     const sens = 0.0045;
                     state.yaw -= dx * sens;
                     state.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, state.pitch - dy * sens));
-                    camera.rotation.y = state.yaw;
-                    camera.rotation.x = state.pitch;
+                    camera.rotation.y = state.yaw; camera.rotation.x = state.pitch;
                 }
             }
         }, { passive: true });
-        mobileLookZone.addEventListener('touchend', e => {
-            for (const t of e.changedTouches) if (t.identifier === lookTouchId) lookTouchId = null;
-        });
+        mobileLookZone.addEventListener('touchend', e => { for (const t of e.changedTouches) if (t.identifier === lookTouchId) lookTouchId = null; });
 
-        // Mobile Utility Aim & Cancel
         mobileUtilBtn.addEventListener('click', e => {
             e.preventDefault(); e.stopPropagation(); sound.init();
             if (state.mode !== 'playing' || state.utilityCount <= 0) return;
@@ -1701,8 +1765,6 @@
             throwHint.classList.remove('show'); mobileUtilCancel.classList.remove('show');
             arcLine.visible = false; bounceRing.visible = false;
         });
-
-        // Mobile Fire Button (Throws Grenade if aiming, else fires weapon)
         mobileFireBtn.addEventListener('touchstart', e => {
             e.preventDefault(); e.stopPropagation(); sound.init();
             if (state.mode !== 'playing') return;
@@ -1722,8 +1784,6 @@
         }, { passive: false });
         mobileFireBtn.addEventListener('touchend', e => { e.preventDefault(); state.mouseDown = false; });
         mobileFireBtn.addEventListener('touchcancel', () => { state.mouseDown = false; });
-
-        // Mobile Jump Button
         mobileJumpBtn.addEventListener('touchstart', e => {
             e.preventDefault(); e.stopPropagation(); sound.init();
             if ((state.mode === 'playing' || state.mode === 'lobby') && state.onGround) {
@@ -1731,7 +1791,6 @@
             }
         }, { passive: false });
 
-        // Start / Resume / Play Again Buttons
         $('start-btn').addEventListener('click', () => {
             window.isOnlineMode = false;
             const p = $('online-hud-panel'); if (p) p.style.display = 'none';
@@ -1742,8 +1801,7 @@
         const onlineRoomPanel = $('online-room-panel');
         if (onlineModeBtn && onlineRoomPanel) {
             onlineModeBtn.addEventListener('click', () => {
-                sound.init();
-                sound.playWeaponSwitch();
+                sound.init(); sound.playWeaponSwitch();
                 const isActive = onlineRoomPanel.style.display === 'flex';
                 if (!isActive) {
                     onlineRoomPanel.style.display = 'flex';
@@ -1770,11 +1828,7 @@
         $('join-room-btn').addEventListener('click', () => {
             sound.init();
             const code = ($('join-room-input').value || '').trim().replace(/\D/g, '').slice(0, 4);
-            if (code.length !== 4) {
-                $('start-conn-status').textContent = '⚠️ 請輸入正確的 4 位數房號';
-                $('start-conn-status').style.color = '#fb7185';
-                return;
-            }
+            if (code.length !== 4) { $('start-conn-status').textContent = '⚠️ 請輸入正確的 4 位數房號'; $('start-conn-status').style.color = '#fb7185'; return; }
             if (window.joinPeerRoom) window.joinPeerRoom(code);
         });
         $('resume-btn').addEventListener('click', resumeGame);
@@ -1788,19 +1842,13 @@
         if (buyUtil) buyUtil.addEventListener('click', e => {
             e.stopPropagation(); sound.init();
             if (state.coins < 100) return;
-            state.coins -= 100; state.utilityCount++;
-            sound.playReloadComplete(); updateHUD(); updateShopUI();
+            state.coins -= 100; state.utilityCount++; sound.playReloadComplete(); updateHUD(); updateShopUI();
         });
 
-        // Clickable weapon slots (for mobile & mouse)
         [slotRifle, slotPistol, slotKnife, slotAk47, slotM7, slotRpg].forEach(el => {
             if (!el) return;
             const wId = el.id.replace('slot-', '');
-            el.addEventListener('click', e => {
-                e.stopPropagation();
-                sound.init();
-                if (state.mode === 'playing') switchWeapon(wId);
-            });
+            el.addEventListener('click', e => { e.stopPropagation(); sound.init(); if (state.mode === 'playing') switchWeapon(wId); });
         });
 
         if ($('shop-btn')) $('shop-btn').addEventListener('click', e => { e.stopPropagation(); sound.init(); openShop(); });
@@ -1810,16 +1858,12 @@
             const sens = 0.0022;
             state.yaw -= e.movementX * sens;
             state.pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, state.pitch - e.movementY * sens));
-            camera.rotation.y = state.yaw;
-            camera.rotation.x = state.pitch;
+            camera.rotation.y = state.yaw; camera.rotation.x = state.pitch;
         });
         document.addEventListener('mousedown', e => {
             if (state.mode !== 'playing') return;
-            if (e.button === 0) {
-                state.mouseDown = true;
-                performPlayerAttack(true);
-            } else if (e.button === 2 && state.activeWeapon !== 'knife') {
-                // Toggle ADS for all guns (click once to aim, click again to cancel)
+            if (e.button === 0) { state.mouseDown = true; performPlayerAttack(true); }
+            else if (e.button === 2 && state.activeWeapon !== 'knife') {
                 state.rightMouseDown = !state.rightMouseDown;
                 crosshair.classList.toggle('ads', state.rightMouseDown);
                 if (mobileAdsBtn) mobileAdsBtn.classList.toggle('active', state.rightMouseDown);
@@ -1828,23 +1872,12 @@
         document.addEventListener('mouseup', e => {
             if (e.button === 0) state.mouseDown = false;
         });
-        document.addEventListener('mouseup', e => {
-            if (e.button === 0) state.mouseDown = false;
-            else if (e.button === 2) {
-                state.rightMouseDown = false;
-                crosshair.classList.remove('ads');
-            }
-        });
         document.addEventListener('contextmenu', e => {
             if (state.mode === 'playing' || state.mode === 'lobby') e.preventDefault();
         });
         document.addEventListener('pointerlockchange', () => {
             if (document.pointerLockElement !== renderer.domElement && (state.mode === 'playing' || state.mode === 'lobby')) {
-                state.mode = 'paused';
-                state.keys = {};
-                state.mouseDown = false;
-                state.rightMouseDown = false;
-                state.qDown = false;
+                state.mode = 'paused'; state.keys = {}; state.mouseDown = false; state.rightMouseDown = false; state.qDown = false;
                 pauseOverlay.classList.remove('hidden');
             }
         });
@@ -1856,8 +1889,7 @@
                 if (state.mode === 'playing' || state.mode === 'paused' || state.mode === 'lobby') { openShop(); return; }
             }
             if (e.code === 'Space' && state.onGround && (state.mode === 'playing' || state.mode === 'lobby')) {
-                state.velocityY = JUMP_SPEED; state.onGround = false; sound.playJump();
-                return;
+                state.velocityY = JUMP_SPEED; state.onGround = false; sound.playJump(); return;
             }
             if (state.mode !== 'playing') return;
             if (e.code === 'KeyQ') { state.qDown = true; performPlayerAttack(!e.repeat); }
@@ -1870,21 +1902,13 @@
                 if (e.code === 'Digit6') switchWeapon('rpg');
             }
             if (e.code === 'KeyR') startPlayerReload();
-            if (e.code === 'Space' && state.onGround) { state.velocityY = JUMP_SPEED; state.onGround = false; sound.playJump(); }
             if (e.code === 'KeyE' && !e.repeat) {
                 updateDoorTargeting();
-                if (state.targetedDoor) {
-                    toggleDoor(state.targetedDoor, true);
-                    updateDoorTargeting();
-                } else if (state.utilityCount > 0) {
-                    state.aimingThrow = true; state.eCancelled = false;
-                    throwHint.classList.add('show');
-                }
+                if (state.targetedDoor) { toggleDoor(state.targetedDoor, true); updateDoorTargeting(); }
+                else if (state.utilityCount > 0) { state.aimingThrow = true; state.eCancelled = false; throwHint.classList.add('show'); }
             }
             if (e.code === 'Backspace' && state.aimingThrow) {
-                e.preventDefault();
-                state.aimingThrow = false; state.eCancelled = true;
-                throwHint.classList.remove('show');
+                e.preventDefault(); state.aimingThrow = false; state.eCancelled = true; throwHint.classList.remove('show');
                 arcLine.visible = false; bounceRing.visible = false;
             }
         });
@@ -1898,8 +1922,7 @@
                     throwGrenade(state.selectedUtility, camera.position.clone().addScaledVector(dir, 1.0), dir, GRENADE_THROW_SPEED, false);
                     updateHUD();
                 }
-                state.aimingThrow = false; state.eCancelled = false;
-                throwHint.classList.remove('show');
+                state.aimingThrow = false; state.eCancelled = false; throwHint.classList.remove('show');
                 arcLine.visible = false; bounceRing.visible = false;
             }
         });
@@ -1913,7 +1936,6 @@
             const dt = Math.min((now - prevTime) / 1000, 0.05); prevTime = now;
 
             if (window.syncOnlinePlayer) window.syncOnlinePlayer(now);
-            // Smooth ADS FOV zoom (wider 85 FOV on mobile for full-screen clarity)
             const baseFov = window.innerWidth <= 768 ? 85 : 75;
             const targetFov = (state.rightMouseDown && state.mode === 'playing') ? (state.activeWeapon === 'rifle' ? 48 : 58) : baseFov;
             if (Math.abs(camera.fov - targetFov) > 0.1) { camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); }
@@ -1977,13 +1999,24 @@
                 const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
                 const rgt = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
                 const move = new THREE.Vector3();
-                if (state.keys['KeyW'] || state.keys['ArrowUp']) move.add(fwd);
-                if (state.keys['KeyS'] || state.keys['ArrowDown']) move.sub(fwd);
-                if (state.keys['KeyD'] || state.keys['ArrowRight']) move.add(rgt);
-                if (state.keys['KeyA'] || state.keys['ArrowLeft']) move.sub(rgt);
-                if (Math.abs(joyVec.x) > 0.08 || Math.abs(joyVec.y) > 0.08) {
-                    move.addScaledVector(rgt, joyVec.x);
-                    move.addScaledVector(fwd, -joyVec.y);
+                if (!(window.pvpActive && window.pvpRoundCountdown > 0)) {
+                    if (state.keys['KeyW'] || state.keys['ArrowUp']) move.add(fwd);
+                    if (state.keys['KeyS'] || state.keys['ArrowDown']) move.sub(fwd);
+                    if (state.keys['KeyD'] || state.keys['ArrowRight']) move.add(rgt);
+                    if (state.keys['KeyA'] || state.keys['ArrowLeft']) move.sub(rgt);
+                    if (Math.abs(joyVec.x) > 0.08 || Math.abs(joyVec.y) > 0.08) {
+                        move.addScaledVector(rgt, joyVec.x);
+                        move.addScaledVector(fwd, -joyVec.y);
+                    }
+                }
+                if (window.pvpActive && window.pvpRoundCountdown > 0) {
+                    window.pvpRoundCountdown -= dt;
+                    waveBanner.textContent = window.pvpRoundCountdown > 0.15 ? `回合開始：${Math.ceil(window.pvpRoundCountdown)}` : 'FIGHT!';
+                    waveBanner.classList.add('show');
+                    if (window.pvpRoundCountdown <= 0) {
+                        window.pvpRoundCountdown = 0;
+                        setTimeout(() => { if (window.pvpRoundCountdown <= 0) waveBanner.classList.remove('show'); }, 650);
+                    }
                 }
                 if (move.lengthSq() > 0) camera.position.add(move.normalize().multiplyScalar((state.rightMouseDown ? MOVE_SPEED * 0.7 : MOVE_SPEED) * dt));
                 if (state.mode === 'lobby') {
@@ -2201,6 +2234,19 @@
                         );
                         sound.playRifleShot(true);
                         if (data.dmg > 0) damagePlayer(data.dmg);
+                    } else if (data.type === 'round_win') {
+                        window.pvpMyWins++;
+                        if (window.updatePvpLights) window.updatePvpLights();
+                        if (window.pvpMyWins >= 7) {
+                            waveBanner.textContent = '🎉 你先贏 7 盤獲勝！';
+                            waveBanner.classList.add('show');
+                            setTimeout(() => { waveBanner.classList.remove('show'); endGame(); }, 1800);
+                        } else {
+                            waveBanner.textContent = `回合勝利！ (${window.pvpMyWins} : ${window.pvpOppWins})`;
+                            waveBanner.classList.add('show');
+                            setTimeout(() => waveBanner.classList.remove('show'), 1400);
+                            if (window.resetPvpRound) window.resetPvpRound();
+                        }
                     }
                 });
                 conn.on('close', () => {
@@ -2274,6 +2320,12 @@
                         ex: end.x, ey: end.y, ez: end.z,
                         dmg: dmg || 0
                     });
+                }
+            };
+
+            window.sendPeerRoundWin = () => {
+                if (conn && conn.open) {
+                    conn.send({ type: 'round_win' });
                 }
             };
 
